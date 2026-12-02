@@ -44,6 +44,38 @@ Single-page React app (Vite + React 19, JavaScript ES modules):
 Data fetching is cached by TanStack Query with a five-minute stale time for
 bootstrap data; no polling, one retry on failure.
 
+## Squad optimiser
+
+Enter a manager ID (public data; there is no FPL login in this app) to load a
+squad, estimated selling prices and bank, then run either optimiser feature:
+
+1. **Best £100m team** — the most-owned 15-man squad purchasable for £100.0m.
+2. **Optimise my transfers** — the most-owned squad reachable from the current
+   squad within a chosen number of transfers, using the manager's total funds
+   (estimated selling prices plus bank).
+
+"Most-owned" maximises `selected_by_percent` weighted by how often each bench
+position actually plays (starter 100%, sub 1 ≈ 69.6%, sub 2 ≈ 31.1%,
+sub 3 ≈ 9.3%, sub GK ≈ 4.6%, from a historical analysis). Among equal-scoring
+squads the optimiser prefers the fewest transfers, then the lowest squad cost.
+The optimisation runs in the browser (mixed-integer programming via
+`javascript-lp-solver`); the formulation and solver constraints are documented
+in `docs/team-optimiser-plan.md`.
+
+Caveats worth knowing:
+
+- Selling prices are **estimates** derived from the public transfer ledger
+  (`element_in_cost`) and the FPL sell-on rule:
+  `sell = min(buy + floor(max(now − buy, 0) × 0.5), now)` — falls cancel
+  rises one-for-one before the fee applies. The rule reproduces all 15
+  selling prices of a real squad (verified against the FPL pitch view,
+  2026-12-01) and 14 of 15 recorded transfer payouts in the test fixtures;
+  the app still labels the values as estimates because the public API never
+  exposes the authoritative figures.
+- The Free Hit chip is assumed never to be used; a free-hit gameweek's picks
+  would not represent the owned squad.
+- The number of transfers available is not public data and is user input.
+
 ## Deployment notes (not yet configured)
 
 For Vercel, an external rewrite in `vercel.json` can map `/api/fpl/:path*` to

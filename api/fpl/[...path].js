@@ -1,0 +1,64 @@
+/**
+ * Same-origin proxy for the public FPL API in production.
+ *
+ * The Vite dev proxy does not exist in the deployed build, so this Vercel
+ * serverless function serves /api/fpl/* instead. The browser only ever talks
+ * to same-origin relative URLs; this function fetches upstream server-side.
+ *
+ * Only public, documented-by-observation GET endpoints are proxied. The
+ * upstream API redirects slash-less paths to slashed ones, so exactly one
+ * trailing slash is enforced here to avoid a redirect hop that would end
+ * cross-origin. Responses carry short shared-cache headers matching the
+ * app's five-minute stale time.
+ */
+
+const UPSTREAM_BASE = 'https://fantasy.premierleague.com/api'
+const SEGMENT_PATTERN = /^[A-Za-z0-9_-]+$/
+const TIMEOUT_MS = 15000
+
+export default async function handler(req, res) {
+  if (req.method !== 'GET') {
+    res.statusCode = 405
+    res.setHeader('Content-Type', 'application/json')
+    res.end(JSON.stringify({ error: 'Method not allowed' }))
+    return
+  }
+
+  const segments = (req.query.path ?? [])
+    .flatMap((segment) => String(segment).split('/'))
+    .filter(Boolean)
+  if (segments.length === 0) {
+    res.statusCode = 404
+    res.setHeader('Content-Type', 'application/json')
+    res.end(JSON.stringify({ error: 'Not found' }))
+    return
+  }
+  // Reject anything that is not a plain endpoint segment (e.g. path
+  // traversal or query smuggling); the FPL API uses only simple identifiers.
+  if (!segments.every((segment) => SEGMENT_PATTERN.test(segment))) {
+    res.statusCode = 400
+    res.setHeader('Content-Type', 'application/json')
+    res.end(JSON.stringify({ error: 'Invalid FPL API path' }))
+    return
+  }
+
+  const upstreamUrl = `${UPSTREAM_BASE}/${segments.join('/')}/`
+  try {
+    const response = await fetch(upstreamUrl, {
+      headers: { accept: 'application/json' },
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    })
+    const body = new Uint8Array(await response.arrayBuffer())
+    res.statusCode = response.status
+    res.setHeader(
+      'Content-Type',
+      response.headers.get('content-type') ?? 'application/json',
+    )
+    res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600')
+    res.end(body)
+  } catch (error) {
+    res.statusCode = 502
+    res.setHeader('Content-Type', 'application/json')
+    res.end(JSON.stringify({ error: `FPL request failed: ${error.message}` }))
+  }
+}

@@ -80,11 +80,28 @@ Caveats worth knowing:
   would not represent the owned squad.
 - The number of transfers available is not public data and is user input.
 
-## Deployment notes (not yet configured)
+## Deployment (Vercel)
 
-For Vercel, an external rewrite in `vercel.json` can map `/api/fpl/:path*` to
-the upstream API so the frontend client stays unchanged. Whether FPL accepts
-requests proxied from Vercel needs to be verified at deployment time; a small
-server-side function is the fallback if the rewrite is rejected. Client-side
-routing would also need an SPA fallback that does not intercept API or asset
-requests.
+Import the repository into Vercel (framework preset **Vite** is auto-detected)
+and deploy — no extra configuration is needed. The production proxy is the
+serverless function in `api/fpl/[...path].js`, which serves `/api/fpl/*`:
+
+- fetches from `https://fantasy.premierleague.com/api/*` server-side (the
+  browser only ever uses same-origin relative URLs);
+- forces exactly one trailing slash (the upstream API 301-redirects slash-less
+  paths, which would otherwise end in a cross-origin failure);
+- only proxies plain GET endpoint segments; passes upstream status codes
+  through (404 for an unknown manager, etc.);
+- sets `Cache-Control: public, s-maxage=300, stale-while-revalidate=600` so
+  repeat requests within five minutes are served from Vercel's edge cache.
+
+After deploying, verify `https://<your-app>.vercel.app/api/fpl/bootstrap-static/`
+returns JSON, then load a manager ID in the app. (Vercel's dev proxy is
+`npm run dev` locally; `npm run preview` will not proxy the API.)
+
+If FPL ever rejects requests from Vercel's infrastructure (its API sits
+behind Cloudflare), the failure would surface as 403/502 responses from the
+function — the same proxy behaviour would then need revisiting. Client-side
+routing would additionally need an SPA fallback that does not intercept
+`/api/*` or asset requests; none exists yet because the app is single-page
+with hash-free but path-free navigation.

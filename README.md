@@ -95,9 +95,23 @@ serverless function in `api/fpl/[...path].js`, which serves `/api/fpl/*`:
 - sets `Cache-Control: public, s-maxage=300, stale-while-revalidate=600` so
   repeat requests within five minutes are served from Vercel's edge cache.
 
-After deploying, verify `https://<your-app>.vercel.app/api/fpl/bootstrap-static/`
-returns JSON, then load a manager ID in the app. (Vercel's dev proxy is
-`npm run dev` locally; `npm run preview` will not proxy the API.)
+After deploying, diagnose in this order:
+
+1. `https://<your-app>.vercel.app/api/fpl/health` — must return
+   `{"ok":true,...}`. This proves routing and the function itself work
+   without calling the FPL API.
+   - **404 here** means the function is not in the deployment: check that
+     Vercel builds the same repo/branch you pushed to (dashboard → Settings →
+     Git) and that the latest deployment contains `api/fpl/[...path].js`.
+2. `https://<your-app>.vercel.app/api/fpl/bootstrap-static/` — should return
+   the season JSON. A 403/502 here means the FPL API (Cloudflare) rejected
+   Vercel's request; the function's log lines will show it.
+3. The invocation logs live in the Vercel dashboard: project → **Logs** tab
+   (filter to Production), or `vercel logs <deployment-url>` from the CLI.
+   Each request emits `request` / `done` / `upstream-error` JSON lines.
+
+(Vercel's dev proxy is `npm run dev` locally; `npm run preview` will not
+proxy the API.)
 
 If FPL ever rejects requests from Vercel's infrastructure (its API sits
 behind Cloudflare), the failure would surface as 403/502 responses from the

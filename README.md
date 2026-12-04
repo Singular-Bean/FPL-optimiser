@@ -84,7 +84,10 @@ Caveats worth knowing:
 
 Import the repository into Vercel (framework preset **Vite** is auto-detected)
 and deploy — no extra configuration is needed. The production proxy is the
-serverless function in `api/fpl/[...path].js`, which serves `/api/fpl/*`:
+serverless function `api/proxy.js`, routed by `vercel.json`, which rewrites
+`/api/fpl/:path*` to the function (passing the endpoint as `?path=…`) and sets
+`"trailingSlash": false` so slashed URLs 308-redirect to canonical slash-less
+ones. The function:
 
 - fetches from `https://fantasy.premierleague.com/api/*` server-side (the
   browser only ever uses same-origin relative URLs);
@@ -95,22 +98,27 @@ serverless function in `api/fpl/[...path].js`, which serves `/api/fpl/*`:
 - sets `Cache-Control: public, s-maxage=300, stale-while-revalidate=600` so
   repeat requests within five minutes are served from Vercel's edge cache.
 
-After deploying, diagnose in this order (`vercel.json` sets
-`"trailingSlash": false`, so use slash-less URLs — slashed ones are
-308-redirected to these):
+After deploying, diagnose in this order (use slash-less URLs — slashed ones
+are 308-redirected to these):
 
 1. `https://<your-app>.vercel.app/api/fpl/health` — must return
    `{"ok":true,...}`. This proves routing and the function itself work
    without calling the FPL API.
-   - **404 here** means the function is not in the deployment: check that
-     Vercel builds the same repo/branch you pushed to (dashboard → Settings →
-     Git) and that the latest deployment contains `api/fpl/[...path].js`.
+   - **404 here** means the function or rewrite is not in the deployment:
+     check that Vercel builds the same repo/branch you pushed to (dashboard →
+     Settings → Git) and that the latest deployment contains `api/proxy.js`
+     and `vercel.json`.
 2. `https://<your-app>.vercel.app/api/fpl/bootstrap-static` — should return
    the season JSON. A 403/502 here means the FPL API (Cloudflare) rejected
    Vercel's request; the function's log lines will show it.
 3. The invocation logs live in the Vercel dashboard: project → **Logs** tab
    (filter to Production), or `vercel logs <deployment-url>` from the CLI.
    Each request emits `request` / `done` / `upstream-error` JSON lines.
+
+Note: Vercel's edge cache keeps proxied 404 responses for up to five minutes
+(`s-maxage`), so a fixed deployment can briefly keep serving a 404 that was
+cached while the proxy was broken — append `?cb=<anything>` to bypass it when
+re-testing.
 
 (Vercel's dev proxy is `npm run dev` locally; `npm run preview` will not
 proxy the API.)

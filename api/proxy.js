@@ -2,8 +2,11 @@
  * Same-origin proxy for the public FPL API in production.
  *
  * The Vite dev proxy does not exist in the deployed build, so this Vercel
- * serverless function serves /api/fpl/* instead. The browser only ever talks
- * to same-origin relative URLs; this function fetches upstream server-side.
+ * serverless function serves /api/fpl/* instead: vercel.json rewrites
+ * `/api/fpl/:path*` to `/api/proxy?path=:path*`, so the endpoint arrives in
+ * `req.query.path` (e.g. "entry/133766/history"). The browser only ever
+ * talks to same-origin relative URLs; this function fetches upstream
+ * server-side.
  *
  * Only public, documented-by-observation GET endpoints are proxied. The
  * upstream API redirects slash-less paths to slashed ones, so exactly one
@@ -25,25 +28,6 @@ function log(event, fields = {}) {
   console.log(JSON.stringify({ event, ...fields }))
 }
 
-/**
- * Extract the endpoint segments from whatever shape of request URL the
- * runtime provides: a bare path ("/api/fpl/history"), an absolute URL
- * ("https://host/api/fpl/history") — both observed/possible on Vercel's
- * runtimes — with or without a query string.
- */
-function extractSegments(requestUrl) {
-  const withoutQuery = String(requestUrl ?? '').split('?')[0]
-  let pathname = withoutQuery
-  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(withoutQuery)) {
-    try {
-      pathname = new URL(withoutQuery).pathname
-    } catch {
-      return []
-    }
-  }
-  return pathname.replace(/^\/api\/fpl\//, '').split('/').filter(Boolean)
-}
-
 function sendJson(res, statusCode, payload) {
   res.statusCode = statusCode
   res.setHeader('Content-Type', 'application/json')
@@ -52,11 +36,11 @@ function sendJson(res, statusCode, payload) {
 
 export default async function handler(req, res) {
   const startedAt = Date.now()
-  // Derive the endpoint from the URL itself: on Vercel's streaming runtime
-  // req.query.path proved unreliable (an empty path produced spurious 404s),
-  // and with "trailingSlash": false the platform 308-redirects slashed URLs
-  // here before this handler runs.
-  const segments = extractSegments(req.url)
+  // The rewrite hands the endpoint over as a single path string, e.g.
+  // "entry/133766/history"; query strings are excluded by the rewrite.
+  const segments = String(req.query.path ?? '')
+    .split('/')
+    .filter(Boolean)
   const upstreamPath = segments.join('/')
   log('request', { method: req.method, path: upstreamPath, url: req.url })
 

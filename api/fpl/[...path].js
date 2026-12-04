@@ -25,6 +25,25 @@ function log(event, fields = {}) {
   console.log(JSON.stringify({ event, ...fields }))
 }
 
+/**
+ * Extract the endpoint segments from whatever shape of request URL the
+ * runtime provides: a bare path ("/api/fpl/history"), an absolute URL
+ * ("https://host/api/fpl/history") — both observed/possible on Vercel's
+ * runtimes — with or without a query string.
+ */
+function extractSegments(requestUrl) {
+  const withoutQuery = String(requestUrl ?? '').split('?')[0]
+  let pathname = withoutQuery
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(withoutQuery)) {
+    try {
+      pathname = new URL(withoutQuery).pathname
+    } catch {
+      return []
+    }
+  }
+  return pathname.replace(/^\/api\/fpl\//, '').split('/').filter(Boolean)
+}
+
 function sendJson(res, statusCode, payload) {
   res.statusCode = statusCode
   res.setHeader('Content-Type', 'application/json')
@@ -36,11 +55,8 @@ export default async function handler(req, res) {
   // Derive the endpoint from the URL itself: on Vercel's streaming runtime
   // req.query.path proved unreliable (an empty path produced spurious 404s),
   // and with "trailingSlash": false the platform 308-redirects slashed URLs
-  // here before this handler runs, so req.url is always slash-less.
-  const rawPath = String(req.url ?? '')
-    .split('?')[0]
-    .replace(/^\/api\/fpl\//, '')
-  const segments = rawPath.split('/').filter(Boolean)
+  // here before this handler runs.
+  const segments = extractSegments(req.url)
   const upstreamPath = segments.join('/')
   log('request', { method: req.method, path: upstreamPath, url: req.url })
 
@@ -64,7 +80,7 @@ export default async function handler(req, res) {
   // Reject anything that is not a plain endpoint segment (e.g. path
   // traversal or query smuggling); the FPL API uses only simple identifiers.
   if (!segments.every((segment) => SEGMENT_PATTERN.test(segment))) {
-    log('rejected', { reason: 'invalid-path' })
+    log('rejected', { reason: 'invalid-path', url: req.url, segments })
     sendJson(res, 400, { error: 'Invalid FPL API path' })
     return
   }

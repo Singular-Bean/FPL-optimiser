@@ -33,11 +33,16 @@ function sendJson(res, statusCode, payload) {
 
 export default async function handler(req, res) {
   const startedAt = Date.now()
-  const segments = (req.query.path ?? [])
-    .flatMap((segment) => String(segment).split('/'))
-    .filter(Boolean)
+  // Derive the endpoint from the URL itself: on Vercel's streaming runtime
+  // req.query.path proved unreliable (an empty path produced spurious 404s),
+  // and with "trailingSlash": false the platform 308-redirects slashed URLs
+  // here before this handler runs, so req.url is always slash-less.
+  const rawPath = String(req.url ?? '')
+    .split('?')[0]
+    .replace(/^\/api\/fpl\//, '')
+  const segments = rawPath.split('/').filter(Boolean)
   const upstreamPath = segments.join('/')
-  log('request', { method: req.method, path: upstreamPath })
+  log('request', { method: req.method, path: upstreamPath, url: req.url })
 
   if (req.method !== 'GET') {
     log('rejected', { reason: 'method' })

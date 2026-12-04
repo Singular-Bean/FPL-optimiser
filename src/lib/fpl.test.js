@@ -1,28 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
-  buildPlayerRows,
   findCurrentAndNextGameweek,
   formatDeadline,
   priceToMillions,
 } from './fpl'
-
-const sampleBootstrap = {
-  teams: [
-    { id: 1, short_name: 'ARS' },
-    { id: 2, short_name: 'MCI' },
-  ],
-  element_types: [
-    { id: 1, singular_name_short: 'GKP' },
-    { id: 3, singular_name_short: 'MID' },
-  ],
-  elements: [
-    { id: 414, web_name: 'Haaland', team: 2, element_type: 3, now_cost: 150, total_points: 120 },
-    { id: 201, web_name: 'Saka', team: 1, element_type: 3, now_cost: 105, total_points: 90 },
-    { id: 1, web_name: 'Pickford', team: 17, element_type: 1, now_cost: 55, total_points: 80 },
-    // Player whose team/position are absent from the metadata, with a missing price.
-    { id: 3, web_name: 'Mystery', team: 999, element_type: 99, now_cost: null, total_points: 100 },
-  ],
-}
 
 describe('priceToMillions', () => {
   it('converts tenths of a million to millions', () => {
@@ -34,41 +15,6 @@ describe('priceToMillions', () => {
     expect(priceToMillions(null)).toBeNull()
     expect(priceToMillions(undefined)).toBeNull()
     expect(priceToMillions('75')).toBeNull()
-  })
-})
-
-describe('buildPlayerRows', () => {
-  it('joins players with team and position names, sorted by points descending', () => {
-    const rows = buildPlayerRows(sampleBootstrap)
-
-    expect(rows.map((row) => row.webName)).toEqual([
-      'Haaland',
-      'Mystery',
-      'Saka',
-      'Pickford',
-    ])
-    expect(rows[0]).toEqual({
-      id: 414,
-      webName: 'Haaland',
-      teamName: 'MCI',
-      position: 'MID',
-      nowCost: 150,
-      totalPoints: 120,
-    })
-  })
-
-  it('labels missing team, position and price rather than inventing values', () => {
-    const rows = buildPlayerRows(sampleBootstrap)
-    const mystery = rows.find((row) => row.webName === 'Mystery')
-
-    expect(mystery.teamName).toBe('Unknown')
-    expect(mystery.position).toBe('Unknown')
-    expect(mystery.nowCost).toBeNull()
-  })
-
-  it('returns an empty array for absent or malformed bootstrap data', () => {
-    expect(buildPlayerRows(null)).toEqual([])
-    expect(buildPlayerRows({})).toEqual([])
   })
 })
 

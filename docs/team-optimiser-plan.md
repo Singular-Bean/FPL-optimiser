@@ -262,3 +262,13 @@ Each phase leaves the app runnable; no deployment work in this feature.
 ## 11. Deliberately out of scope
 
 FPL login / private endpoints, multi-manager history storage, chips-aware optimisation, deployment (`vercel.json` only when deployment is actually configured), and any change to the existing bootstrap smoke-test page beyond adding the new sections.
+
+## 12. Transfer-versus-hold assessment (added 2026-12-02, developer-approved)
+
+The transfers optimiser sometimes recommends spending a lone free transfer on a bench swap worth a fraction of a weighted-ownership point — technically optimal, practically wasteful. The fix (developer's "Option D") compares making the move now against rolling the transfer, using three additional optimiser runs on today's data (`src/lib/transferDecision.js`):
+
+- **A**: best squad with k transfers from the current squad — the move now;
+- **B**: best squad with k+1 transfers — what rolling enables next week;
+- **C**: best squad with k transfers from A's resulting squad — the follow-up still reachable after the move.
+
+Verdict: **transfer now** iff `score(A) + score(C) > baseline + score(B)`, i.e. `2·gainNow + followUp > gainWithExtra` — banking a gain a week earlier counts on this week's pitch *and* inside next week's squad. The rule is comparative, so the bar adapts to the current landscape (flat weeks accept small gains; pre-deadline crunches advise patience) rather than using an arbitrary threshold. Its single assumption — next week's landscape is proxied by this week's, one-week horizon — is stated in the UI, and the truncated horizon biases slightly toward holding. A tie resolves to holding (a zero-gain transfer is strictly worse than rolling). Rejected alternatives: a fixed gain threshold (wrong in some budget/deadline regimes), a bench-vs-starter heuristic (subsumed by the model), expected-points projections (scope explosion), and empirical distributions from logged history (cold start + storage rules; deliberately skipped for now). A natural later extension reuses the same frame for −4 hit decisions (option value replaced by a flat four-point cost).

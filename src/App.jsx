@@ -9,14 +9,6 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
 import { ManagerPanel } from '@/components/ManagerPanel'
 import { OptimiserPanels } from '@/components/OptimiserPanels'
 import { SquadTable } from '@/components/SquadTable'
@@ -24,7 +16,6 @@ import { useBootstrapStatic } from '@/hooks/useBootstrapStatic'
 import { useManagerData } from '@/hooks/useManagerData'
 import { useManagerId } from '@/hooks/useManagerId'
 import {
-  buildPlayerRows,
   buildSquadDisplayRows,
   findCurrentAndNextGameweek,
   findLatestStartedGameweek,
@@ -34,9 +25,6 @@ import {
 } from '@/lib/fpl'
 import { optimiseArrangement, weightedOwnershipFromRoles } from '@/lib/ownership'
 import { deriveSellingPrices, reconstructOwnedSquad, summariseFunds } from '@/lib/squad'
-
-// Smoke-test page: a bounded slice of the player list, not the full dataset.
-const PLAYER_ROW_LIMIT = 20
 
 function GameweekCard({ events }) {
   const { current, next } = findCurrentAndNextGameweek(events)
@@ -81,47 +69,6 @@ function GameweekCard({ events }) {
             </span>
           </div>
         )}
-      </CardContent>
-    </Card>
-  )
-}
-
-function PlayersTable({ players }) {
-  const visiblePlayers = players.slice(0, PLAYER_ROW_LIMIT)
-
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Players</CardTitle>
-        <CardDescription>
-          Top {visiblePlayers.length} of {players.length} by total points this season
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <div className="overflow-x-auto">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Player</TableHead>
-                <TableHead>Team</TableHead>
-                <TableHead>Position</TableHead>
-                <TableHead className="text-right">Price</TableHead>
-                <TableHead className="text-right">Points</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {visiblePlayers.map((player) => (
-                <TableRow key={player.id}>
-                  <TableCell className="font-medium">{player.webName}</TableCell>
-                  <TableCell>{player.teamName}</TableCell>
-                  <TableCell>{player.position}</TableCell>
-                  <TableCell className="text-right">{formatPrice(player.nowCost)}</TableCell>
-                  <TableCell className="text-right">{player.totalPoints ?? '—'}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
       </CardContent>
     </Card>
   )
@@ -348,8 +295,6 @@ export default function App() {
           {bootstrap.data ? (
             <OptimiserPanels bootstrapData={bootstrap.data} currentContext={currentContext} />
           ) : null}
-
-          <PlayersTable players={buildPlayerRows(bootstrap.data)} />
         </>
       )}
     </div>

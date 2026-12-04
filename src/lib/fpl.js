@@ -3,7 +3,6 @@
  * kept independent so they can be unit tested with plain fixtures.
  */
 
-const UNKNOWN_LABEL = 'Unknown'
 const MISSING_VALUE_LABEL = '—'
 
 /**
@@ -36,32 +35,6 @@ export function parseOwnershipPercent(selectedByPercent) {
   if (typeof selectedByPercent !== 'string' || selectedByPercent.trim() === '') return null
   const parsed = Number.parseFloat(selectedByPercent)
   return Number.isNaN(parsed) ? null : parsed
-}
-
-/**
- * Join player records (bootstrap `elements`) with team and position
- * metadata, sorted by total points descending (missing points last).
- * Returns plain display rows with no upstream field pollution.
- */
-export function buildPlayerRows(bootstrap) {
-  if (!bootstrap || !Array.isArray(bootstrap.elements)) return []
-
-  const teamsById = new Map((bootstrap.teams ?? []).map((team) => [team.id, team]))
-  const positionsById = new Map(
-    (bootstrap.element_types ?? []).map((position) => [position.id, position]),
-  )
-
-  return bootstrap.elements
-    .map((player) => ({
-      id: player.id,
-      webName: player.web_name ?? UNKNOWN_LABEL,
-      teamName: teamsById.get(player.team)?.short_name ?? UNKNOWN_LABEL,
-      position: positionsById.get(player.element_type)?.singular_name_short ?? UNKNOWN_LABEL,
-      // Keep the integer tenths-of-a-million unit; format only for display.
-      nowCost: player.now_cost ?? null,
-      totalPoints: player.total_points ?? null,
-    }))
-    .sort((a, b) => (b.totalPoints ?? -1) - (a.totalPoints ?? -1))
 }
 
 /**

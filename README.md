@@ -39,7 +39,8 @@ Single-page React app (Vite + React 19, JavaScript ES modules):
 - `src/lib/fpl.js` — pure data transformations (price units, joins, gameweek
   selection), unit tested in `src/lib/fpl.test.js`
 - `src/components/ui/` — shadcn/ui generated components (do not hand-edit)
-- `src/App.jsx` — current page: current/next gameweek and a player table
+- `src/App.jsx` — current page: gameweek card, manager squad view and the
+  squad optimiser
 
 Data fetching is cached by TanStack Query with a five-minute stale time for
 bootstrap data; no polling, one retry on failure.
@@ -52,7 +53,10 @@ squad, estimated selling prices and bank, then run either optimiser feature:
 1. **Best £100m team** — the most-owned 15-man squad purchasable for £100.0m.
 2. **Optimise my transfers** — the most-owned squad reachable from the current
    squad within a chosen number of transfers, using the manager's total funds
-   (estimated selling prices plus bank).
+   (estimated selling prices plus bank). The result also compares making the
+   move now against rolling the free transfer: with one more transfer next
+   week, would a bigger move become possible? The two-week comparison and its
+   assumptions are shown in the verdict card (`src/lib/transferDecision.js`).
 
 "Most-owned" maximises `selected_by_percent` weighted by how often each bench
 position actually plays (starter 100%, sub 1 ≈ 69.6%, sub 2 ≈ 31.1%,
